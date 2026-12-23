@@ -209,6 +209,7 @@ public class MessageService {
                 recordedCall = estimatedVehicleJourney.getRecordedCalls().getRecordedCalls().get(0);
             }
         }
+        boolean journeyCancelled = Boolean.TRUE.equals(estimatedVehicleJourney.isCancellation());
         boolean addedFromToText = false;
         if (estimatedVehicleJourney.getEstimatedCalls() != null && estimatedVehicleJourney.getEstimatedCalls().getEstimatedCalls() != null) {
             List<EstimatedCall> estimatedCalls = estimatedVehicleJourney.getEstimatedCalls().getEstimatedCalls();
@@ -222,17 +223,17 @@ public class MessageService {
             }
             if (toCall != null) {
                 addedFromToText = true;
-                result.append(findFromToText(recordedCall, fromCall, toCall));
+                result.append(findFromToText(recordedCall, fromCall, toCall, journeyCancelled));
             }
         }
         if (!addedFromToText) {
-            result.append(" has deviations");
+            result.append(journeyCancelled ? " is cancelled" : " has deviations");
         }
 
         return result.toString();
     }
 
-    private String  findFromToText(RecordedCall recordedCall, EstimatedCall fromCall, EstimatedCall toCall) {
+    private String  findFromToText(RecordedCall recordedCall, EstimatedCall fromCall, EstimatedCall toCall, boolean journeyCancelled) {
         StringBuilder result = new StringBuilder();
 
         //This logic is somewhat naive and not very robust for future changes...
@@ -257,7 +258,7 @@ public class MessageService {
             if (aimedDepartureTime != null) {
                 result.append(" ").append(aimedDepartureTime.format(formatter));
             }
-            if (Boolean.TRUE.equals(fromCall.isCancellation()) || fromCall.getDepartureStatus() == CANCELLED) {
+            if (journeyCancelled || Boolean.TRUE.equals(fromCall.isCancellation()) || fromCall.getDepartureStatus() == CANCELLED) {
                 result.append(" is cancelled");
             } else if (fromCall.getDepartureStatus() == DELAYED || isDelayed(fromCall.getAimedDepartureTime(), fromCall.getExpectedDepartureTime())) {
                 result.append(" is delayed");
@@ -277,7 +278,7 @@ public class MessageService {
             if (aimedArrivalTime != null) {
                 result.append(" with aimed arrival ").append(aimedArrivalTime.format(formatter));
             }
-            if (Boolean.TRUE.equals(toCall.isCancellation()) || toCall.getArrivalStatus() == CANCELLED) {
+            if (journeyCancelled || Boolean.TRUE.equals(toCall.isCancellation()) || toCall.getArrivalStatus() == CANCELLED) {
                 result.append(" is cancelled");
             } else if(toCall.getArrivalStatus() == DELAYED || isDelayed(toCall.getAimedArrivalTime(), toCall.getExpectedArrivalTime())) {
                 result.append(" is delayed");

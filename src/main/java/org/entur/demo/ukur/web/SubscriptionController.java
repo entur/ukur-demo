@@ -56,25 +56,25 @@ public class SubscriptionController extends AbstractSubscriptionController {
     @RequestMapping(value = "subscriptions", params = {"addFrom", "from_value"})
     public String addFrom(Subscription subscription, HttpServletRequest req) {
         subscription.addFromStopPoint(req.getParameter("from_value"));
-        return "redirect:subscriptions";
+        return "subscriptions";
     }
 
     @RequestMapping(value = "subscriptions", params = {"removeFrom"})
     public String removeFrom(Subscription subscription, HttpServletRequest req) {
         subscription.getFromStopPoints().remove(Integer.parseInt(req.getParameter("removeFrom")));
-        return "redirect:subscriptions";
+        return "subscriptions";
     }
 
     @RequestMapping(value = "subscriptions", params = {"addTo", "to_value"})
     public String addTo(Subscription subscription, HttpServletRequest req) {
         subscription.addToStopPoint(req.getParameter("to_value"));
-        return "redirect:subscriptions";
+        return "subscriptions";
     }
 
     @RequestMapping(value = "subscriptions", params = {"removeTo"})
     public String removeTo(Subscription subscription, HttpServletRequest req) {
         subscription.getToStopPoints().remove(Integer.parseInt(req.getParameter("removeTo")));
-        return "redirect:subscriptions";
+        return "subscriptions";
     }
 
     @RequestMapping(value = "subscriptions", params = {"deleteSubscriptionId"})
@@ -86,24 +86,24 @@ public class SubscriptionController extends AbstractSubscriptionController {
     @RequestMapping(value = "subscriptions", params = {"addLineRef", "lineref_value"})
     public String addLineRef(Subscription subscription, HttpServletRequest req) {
         subscription.addLineRef(req.getParameter("lineref_value"));
-        return "redirect:subscriptions";
+        return "subscriptions";
     }
 
     @RequestMapping(value = "subscriptions", params = {"removeLineRef"})
     public String removeLineRef(Subscription subscription, HttpServletRequest req) {
         subscription.getLineRefs().remove(Integer.parseInt(req.getParameter("removeLineRef")));
-        return "redirect:subscriptions";
+        return "subscriptions";
     }
 
     @RequestMapping(value = "subscriptions", params = {"addCodespace", "codespace_value"})
     public String addCodespace(Subscription subscription, HttpServletRequest req) {
         subscription.addCodespace(req.getParameter("codespace_value"));
-        return "redirect:subscriptions";
+        return "subscriptions";
     }
 
     @RequestMapping(value = "subscriptions", params = {"removeCodespace"})
     public String removeCodespace(Subscription subscription, HttpServletRequest req) {
         subscription.getCodespaces().remove(Integer.parseInt(req.getParameter("removeCodespace")));
-        return "redirect:subscriptions";
+        return "subscriptions";
     }
 }
