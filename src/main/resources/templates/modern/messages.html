@@ -229,10 +229,13 @@
                         <i class="bi bi-arrow-clockwise" id="autoRefreshIcon"></i>
                         <span id="autoRefreshText">Auto-refresh: ON</span>
                     </button>
-                    <a th:href="@{messages(delete=true, id=${subscription.id})}" class="btn btn-danger btn-sm"
-                       onclick="return confirm('Are you sure you want to clear all messages?');">
-                        <i class="bi bi-trash"></i> Clear All
-                    </a>
+                    <form th:action="@{messages}" method="post" class="d-inline"
+                          onsubmit="return confirm('Are you sure you want to clear all messages?');">
+                        <input type="hidden" name="id" th:value="${subscription.id}"/>
+                        <button type="submit" name="delete" value="true" class="btn btn-danger btn-sm">
+                            <i class="bi bi-trash"></i> Clear All
+                        </button>
+                    </form>
                 </div>
             </div>
 

@@ -23,6 +23,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.info.BuildProperties;
 import org.springframework.validation.BindingResult;
 import org.springframework.validation.ObjectError;
+import org.springframework.web.bind.WebDataBinder;
+import org.springframework.web.bind.annotation.InitBinder;
 import org.springframework.web.bind.annotation.ModelAttribute;
 
 import java.time.LocalDateTime;
@@ -40,6 +42,12 @@ public abstract class AbstractSubscriptionController {
     protected AbstractSubscriptionController(SubscriptionService subscriptionService, MessageService messageService) {
         this.subscriptionService = subscriptionService;
         this.messageService = messageService;
+    }
+
+    @InitBinder
+    public void disallowInternalFields(WebDataBinder binder) {
+        //Ukur replaces an existing subscription if it is given its id
+        binder.setDisallowedFields("id", "pushId", "pushAddress");
     }
 
     @ModelAttribute("allSubscriptions")

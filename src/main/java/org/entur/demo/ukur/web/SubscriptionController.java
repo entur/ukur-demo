@@ -24,6 +24,7 @@ import org.springframework.ui.Model;
 import org.springframework.validation.BindingResult;
 import org.springframework.validation.ObjectError;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestMethod;
 
 import jakarta.servlet.http.HttpServletRequest;
 
@@ -40,7 +41,7 @@ public class SubscriptionController extends AbstractSubscriptionController {
         return "subscriptions";
     }
 
-    @RequestMapping(value = "subscriptions", params = {"save"})
+    @RequestMapping(value = "subscriptions", method = RequestMethod.POST, params = {"save"})
     public String saveSubscription(Subscription subscription, BindingResult bindingResult, Model model) {
         validate(subscription, bindingResult);
         if (!bindingResult.hasErrors()) {
@@ -77,7 +78,7 @@ public class SubscriptionController extends AbstractSubscriptionController {
         return "subscriptions";
     }
 
-    @RequestMapping(value = "subscriptions", params = {"deleteSubscriptionId"})
+    @RequestMapping(value = "subscriptions", method = RequestMethod.POST, params = {"deleteSubscriptionId"})
     public String removeSubscription(Subscription s, HttpServletRequest req) {
         subscriptionService.remove(req.getParameter("deleteSubscriptionId"));
         return "redirect:subscriptions";

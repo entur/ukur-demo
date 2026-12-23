@@ -107,7 +107,9 @@
                 </table>
             </td>
             <td>
-                <a th:href="@{subscriptions(deleteSubscriptionId=${s.id})}" class="btn btn-info">Delete</a>
+                <form th:action="@{subscriptions}" method="post">
+                    <button type="submit" name="deleteSubscriptionId" th:value="${s.id}" class="btn btn-info">Delete</button>
+                </form>
 
                 <br/><br/>
                 <a th:href="|#xml${rowStat.index}|" class="btn btn-info" data-toggle="modal">&lt;xml/&gt;</a>
