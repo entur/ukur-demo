@@ -39,6 +39,7 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -59,6 +60,8 @@ public class WebFlowTest {
     private static final String SX_MESSAGE = "<PtSituationElement xmlns=\"http://www.siri.org.uk/siri\">" +
             "<SituationNumber>1</SituationNumber><Description>Early message</Description></PtSituationElement>";
     private static final Pattern PUSH_ADDRESS = Pattern.compile("\"pushAddress\"\\s*:\\s*\"([^\"]+)\"");
+
+    private static final Pattern DURATION = Pattern.compile("(\"(?:heartbeatInterval|minimumDelay)\"\\s*:\\s*)\"(P[^\"]+)\"");
 
     private static final HttpClient client = HttpClient.newHttpClient();
     private static final AtomicInteger ids = new AtomicInteger();
@@ -174,6 +177,20 @@ public class WebFlowTest {
         assertFalse(app.getBean(SubscriptionService.class).add(subscription("rejected")));
 
         assertEquals(205, push(lastPushAddress));
+    }
+
+    @Test
+    public void durationsFromUkurAreShownTheWayTheyWereEntered() throws Exception {
+        Subscription subscription = subscription("durations");
+        subscription.setHeartbeatInterval("PT1H");
+        subscription.setMinimumDelay("PT5M");
+
+        assertTrue(app.getBean(SubscriptionService.class).add(subscription));
+
+        Subscription added = findByName("durations");
+        assertTrue(added.toXML(), added.toXML().contains("<HeartbeatInterval>PT1H</HeartbeatInterval>"));
+        assertEquals("PT1H", added.getHeartbeatInterval());
+        assertEquals("PT5M", added.getMinimumDelay());
     }
 
     @Test
@@ -333,6 +350,8 @@ public class WebFlowTest {
                 exchange.sendResponseHeaders(500, -1);
                 return;
             }
+            //Ukur answers with durations as seconds, no matter how they were sent
+            json = DURATION.matcher(json).replaceAll(m -> m.group(1) + Duration.parse(m.group(2)).toSeconds() + ".000000000");
             byte[] response = json.replaceFirst("\"id\"\\s*:\\s*null", "\"id\":\"sub-" + ids.incrementAndGet() + "\"")
                     .getBytes(StandardCharsets.UTF_8);
             exchange.getResponseHeaders().add("Content-Type", "application/json");
