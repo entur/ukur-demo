@@ -27,6 +27,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestTemplate;
 
 import java.net.URI;
+import java.time.Duration;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.Map;
@@ -117,6 +118,8 @@ public class SubscriptionService {
             } else {
                 logger.info("Added subscription at Ukur, received subscription id {}", returnedSubscription.getId());
                 returnedSubscription.setPushId(pushId); //not part of Ukur's subscription
+                returnedSubscription.setHeartbeatInterval(toIsoDuration(returnedSubscription.getHeartbeatInterval()));
+                returnedSubscription.setMinimumDelay(toIsoDuration(returnedSubscription.getMinimumDelay()));
                 subscriptions.put(pushId, returnedSubscription); //uses returned subscription since it is normalized
                 deliverPendingMessages(pushId, returnedSubscription.getId()); //after put, so no push falls in between
             }
@@ -127,6 +130,16 @@ public class SubscriptionService {
             pendingMessages.remove(pushId);
         }
         return false;
+    }
+
+    /**
+     * Ukur returns durations as seconds (3600.000000000), while SIRI and our own form use ISO 8601 (PT1H).
+     */
+    private static String toIsoDuration(String duration) {
+        if (duration != null && duration.matches("\\d+(\\.\\d{1,9})?")) {
+            return Duration.parse("PT" + duration + "S").toString();
+        }
+        return duration;
     }
 
     public void remove(String id) {
