@@ -75,7 +75,7 @@ public class PushMessageRestController {
     private ResponseEntity handlePush(String pushId, Object received) {
         //Must be checked before the lookup: RESET_CONTENT makes Ukur remove the subscription
         if (subscriptionService.holdIfPending(pushId, received)) {
-            logger.info("Received push message for pushId={} before the subscription was confirmed", pushId);
+            logger.info("Received push message before the subscription was confirmed, holds it until then");
             return new ResponseEntity(HttpStatus.OK);
         }
         Subscription subscription = subscriptionService.getByPushId(pushId);
