@@ -15,6 +15,7 @@
 
 package org.entur.demo.ukur.services;
 
+import com.google.common.collect.EvictingQueue;
 import org.entur.demo.ukur.entities.DeviationType;
 import org.entur.demo.ukur.entities.Subscription;
 import org.entur.demo.ukur.entities.SubscriptionTypeEnum;
@@ -28,7 +29,9 @@ import org.springframework.web.client.RestTemplate;
 import java.net.URI;
 import java.util.Collection;
 import java.util.Collections;
-import java.util.HashMap;
+import java.util.Map;
+import java.util.Queue;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
 
 @Service
@@ -42,13 +45,19 @@ public class SubscriptionService {
     private final String basePushId;//need some uniqueness so we don't reuse push addresses at restart
     private final RestTemplate restTemplate = new RestTemplate();
 
-    private final HashMap<String, Subscription> subscriptions = new HashMap<>();
+    private final MessageService messageService;
+
+    private final Map<String, Subscription> subscriptions = new ConcurrentHashMap<>();
+    //Messages Ukur pushes before it has responded with the subscription's id, keyed by pushId
+    private final Map<String, Queue<Object>> pendingMessages = new ConcurrentHashMap<>();
 
     public SubscriptionService(@Value("${ukur.subscription.url}") String ukurURL,
-                               @Value("${push.baseurl}") String pushURL) {
+                               @Value("${push.baseurl}") String pushURL,
+                               MessageService messageService) {
         basePushId = Long.toString(System.currentTimeMillis(), Character.MAX_RADIX)+"-";
         logger.info("Started with ukurURL={}, pushURL={} and basePushId={}", ukurURL, pushURL, basePushId);
         this.ukurURL = ukurURL;
+        this.messageService = messageService;
         this.pushURL = pushURL;
         if (!pushURL.endsWith("/")) {
             this.pushURL = pushURL + "/";
@@ -74,10 +83,33 @@ public class SubscriptionService {
         return subscriptions.get(id);
     }
 
+    /**
+     * Holds the message if the subscription is still being created at Ukur.
+     *
+     * @return false if the subscription isn't being created, and the message must be handled by the caller
+     */
+    public boolean holdIfPending(String pushId, Object message) {
+        return pendingMessages.computeIfPresent(pushId, (id, messages) -> {
+            messages.add(message);
+            return messages;
+        }) != null;
+    }
+
+    private void deliverPendingMessages(String pushId, String subscriptionId) {
+        for (Object message : pendingMessages.remove(pushId)) {
+            try {
+                messageService.addPushMessage(subscriptionId, message);
+            } catch (Exception e) {
+                logger.warn("Could not handle message received while adding subscription {}", subscriptionId, e);
+            }
+        }
+    }
+
     public boolean add(final Subscription subscription) {
+        String pushId = basePushId + idCounter.getAndIncrement();
+        pendingMessages.put(pushId, EvictingQueue.create(MessageService.MAX_SIZE_PER_SUBSCRIPTION));
         try {
             URI url = URI.create(ukurURL);
-            String pushId = basePushId + idCounter.getAndIncrement();
             subscription.setPushAddress(pushURL+pushId);
             Subscription returnedSubscription = restTemplate.postForObject(url, subscription, Subscription.class);
             if (returnedSubscription == null) {
@@ -86,10 +118,13 @@ public class SubscriptionService {
                 logger.info("Added subscription at Ukur, received subscription id {}", returnedSubscription.getId());
                 returnedSubscription.setPushId(pushId); //not part of Ukur's subscription
                 subscriptions.put(pushId, returnedSubscription); //uses returned subscription since it is normalized
+                deliverPendingMessages(pushId, returnedSubscription.getId()); //after put, so no push falls in between
             }
             return true;
         } catch (Exception e) {
             logger.error("Could not add new subscription", e);
+        } finally {
+            pendingMessages.remove(pushId);
         }
         return false;
     }

@@ -354,6 +354,34 @@ public class HumanReadableTest {
     }
 
     @Test
+    public void testCancelledJourneyWithoutCancelledCalls() throws JAXBException {
+        assertEquals("NSB:Line:L1 from Asker 10:00:00 is cancelled to Oslo S with aimed arrival 10:30:00 is cancelled",
+                humanReadableForCancelledJourney(call("Asker", 10, 0), call("Oslo S", 10, 30)));
+    }
+
+    @Test
+    public void testCancelledJourneyWithManyCalls() throws JAXBException {
+        assertEquals("NSB:Line:L1 is cancelled",
+                humanReadableForCancelledJourney(call("Asker", 10, 0), call("Sandvika", 10, 10), call("Oslo S", 10, 30)));
+    }
+
+    private String humanReadableForCancelledJourney(String... calls) throws JAXBException {
+        String subscriptionId = UUID.randomUUID().toString();
+        messageService.addPushMessage(subscriptionId, getEtMessage(
+                "<EstimatedVehicleJourney xmlns=\"http://www.siri.org.uk/siri\">" +
+                "<LineRef>NSB:Line:L1</LineRef><Cancellation>true</Cancellation>" +
+                "<EstimatedCalls>" + String.join("", calls) + "</EstimatedCalls></EstimatedVehicleJourney>"));
+        return messageService.getMessages(subscriptionId).iterator().next().getHumanReadable();
+    }
+
+    private String call(String name, int hour, int minute) {
+        String time = ZonedDateTime.of(LocalDateTime.of(2018, 2, 1, hour, minute), ZoneId.systemDefault())
+                .format(DateTimeFormatter.ISO_OFFSET_DATE_TIME);
+        return "<EstimatedCall><StopPointName>" + name + "</StopPointName><AimedArrivalTime>" + time +
+                "</AimedArrivalTime><AimedDepartureTime>" + time + "</AimedDepartureTime></EstimatedCall>";
+    }
+
+    @Test
     public void testPtSituationElement() throws JAXBException {
         String subscriptionId = UUID.randomUUID().toString();
         Subscription subscription = new Subscription();

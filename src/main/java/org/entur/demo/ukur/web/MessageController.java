@@ -58,7 +58,7 @@ public class MessageController {
     @RequestMapping(value = "/modern/messages", params = {"delete", "id"})
     public String removeModernMessages(HttpServletRequest req) {
         messageService.removeMessages(req.getParameter("id"));
-        return "redirect:/modern/messages?id=" + req.getParameter("id");
+        return "redirect:messages?id=" + req.getParameter("id");
     }
 
     private String showMessages(Model model, HttpServletRequest req, String viewName) {
