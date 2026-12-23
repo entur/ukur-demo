@@ -142,6 +142,14 @@ public class WebFlowTest {
     }
 
     @Test
+    public void landingPageSetsBaseBeforeAnyLinkSoItWorksWithoutTrailingSlash() throws Exception {
+        String body = get("").body();
+        int base = body.indexOf("document.createElement('base')");
+        assertTrue(base > 0);
+        assertTrue(base < body.indexOf("href="));
+    }
+
+    @Test
     public void pushArrivingBeforeUkurRespondsIsKept() throws Exception {
         pushBeforeResponding = true;
         Subscription subscription = subscription("early push");
