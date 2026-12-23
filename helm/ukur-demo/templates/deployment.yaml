@@ -9,6 +9,10 @@ metadata:
       {{- include "common.annotations" . | indent 4 }}
 spec:
   replicas: {{ .Values.replicas }}
+  # Pods must not overlap: subscriptions are kept in memory, and a pod answers 205 to pushes for
+  # another pod's subscriptions, which makes Ukur delete them
+  strategy:
+    type: Recreate
   selector:
     matchLabels:
       app: {{ template "ukur-demo.name" . }}
