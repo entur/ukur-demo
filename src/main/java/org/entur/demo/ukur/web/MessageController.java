@@ -22,6 +22,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestMethod;
 
 import jakarta.servlet.http.HttpServletRequest;
 
@@ -44,7 +45,7 @@ public class MessageController {
         return showMessages(model, req, "messages");
     }
 
-    @RequestMapping(value = "messages", params = {"delete", "id"})
+    @RequestMapping(value = "messages", method = RequestMethod.POST, params = {"delete", "id"})
     public String removeMessages(HttpServletRequest req) {
         messageService.removeMessages(req.getParameter("id"));
         return "redirect:messages?id=" + req.getParameter("id");
@@ -55,7 +56,7 @@ public class MessageController {
         return showMessages(model, req, "modern/messages");
     }
 
-    @RequestMapping(value = "/modern/messages", params = {"delete", "id"})
+    @RequestMapping(value = "/modern/messages", method = RequestMethod.POST, params = {"delete", "id"})
     public String removeModernMessages(HttpServletRequest req) {
         messageService.removeMessages(req.getParameter("id"));
         return "redirect:messages?id=" + req.getParameter("id");

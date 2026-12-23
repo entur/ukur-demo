@@ -3,6 +3,7 @@ data:
   application.properties: |+
     ukur.subscription.url={{ .Values.configMap.ukurUrl }}
     push.baseurl={{ .Values.configMap.ukurDemoUrl }}
+    public.host=realtime-deviations-demo-v1{{ .Values.ingress.domainName }}
     server.port={{ .Values.service.http.internalPort }}
 kind: ConfigMap
 metadata:

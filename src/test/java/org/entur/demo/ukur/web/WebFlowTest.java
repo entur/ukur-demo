@@ -28,6 +28,7 @@ import org.junit.Test;
 import org.springframework.boot.SpringApplication;
 import org.springframework.context.ConfigurableApplicationContext;
 
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
@@ -47,6 +48,7 @@ import java.util.regex.Pattern;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 /**
@@ -68,6 +70,7 @@ public class WebFlowTest {
     private static volatile boolean pushBeforeResponding;
     private static volatile boolean rejectSubscription;
     private static volatile String lastPushAddress;
+    private static volatile String lastSubscriptionJson;
     private static volatile int earlyPushStatus;
 
     @BeforeClass
@@ -86,6 +89,7 @@ public class WebFlowTest {
         app = SpringApplication.run(Application.class,
                 "--server.port=" + port,
                 "--push.baseurl=" + baseUrl + "push/",
+                "--public.host=127.0.0.1", //baseUrl uses localhost, so both ways in can be tested
                 "--ukur.subscription.url=http://localhost:" + ukur.getAddress().getPort() + "/subscription");
     }
 
@@ -101,6 +105,7 @@ public class WebFlowTest {
         pushBeforeResponding = false;
         rejectSubscription = false;
         lastPushAddress = null;
+        lastSubscriptionJson = null;
         earlyPushStatus = 0;
     }
 
@@ -128,8 +133,8 @@ public class WebFlowTest {
             Subscription added = findByName(name);
             assertNotNull(added);
             String id = added.getId();
-            assertRedirect("messages?id=" + id, get(ui + "messages?delete=true&id=" + id));
-            assertRedirect("subscriptions", get(ui + "subscriptions?deleteSubscriptionId=" + id));
+            assertRedirect("messages?id=" + id, post(ui + "messages", "delete", "true", "id", id));
+            assertRedirect("subscriptions", post(ui + "subscriptions", "deleteSubscriptionId", id));
         }
     }
 
@@ -169,6 +174,68 @@ public class WebFlowTest {
         assertFalse(app.getBean(SubscriptionService.class).add(subscription("rejected")));
 
         assertEquals(205, push(lastPushAddress));
+    }
+
+    @Test
+    public void openingALinkNeverChangesAnything() throws Exception {
+        for (String ui : new String[]{"", "modern/"}) {
+            String name = "links " + ui;
+            post(ui + "subscriptions", "save", "", "name", name, "lineRefs[0]", "RUT:Line:1");
+            String id = findByName(name).getId();
+            assertEquals(200, push(findByName(name).getPushAddress()));
+
+            assertEquals(200, get(ui + "messages?delete=true&id=" + id).statusCode());
+            assertEquals(1, app.getBean(MessageService.class).getMessageCount(id));
+            assertEquals(200, get(ui + "subscriptions?deleteSubscriptionId=" + id).statusCode());
+            assertNotNull(findByName(name));
+            get(ui + "subscriptions?save=&name=from-link&lineRefs%5B0%5D=RUT:Line:1");
+            assertNull(findByName("from-link"));
+
+            assertTrue(get(ui + "subscriptions").body().contains("<button type=\"submit\" name=\"deleteSubscriptionId\" value=\"" + id + "\""));
+            assertTrue(get(ui + "messages?id=" + id).body().contains("<button type=\"submit\" name=\"delete\" value=\"true\""));
+        }
+    }
+
+    @Test
+    public void formCannotSetIdOrPushAddress() throws Exception {
+        for (String ui : new String[]{"", "modern/"}) {
+            post(ui + "subscriptions", "save", "", "name", "forged " + ui, "lineRefs[0]", "RUT:Line:1", "id", "forged-id",
+                    "pushId", "forged-push", "pushAddress", "http://forged");
+            assertNotNull(findByName("forged " + ui));
+            assertFalse(lastSubscriptionJson, lastSubscriptionJson.contains("forged-") || lastSubscriptionJson.contains("http://forged"));
+        }
+    }
+
+    @Test
+    public void pushAndClearAllAreRefusedOnThePublicHost() throws Exception {
+        SubscriptionService subscriptions = app.getBean(SubscriptionService.class);
+        assertTrue(subscriptions.add(subscription("public host")));
+        Subscription added = findByName("public host");
+        assertEquals(200, push(added.getPushAddress()));
+        String publicUrl = baseUrl.replace("localhost", "127.0.0.1");
+
+        for (String path : new String[]{"push/", "push;a/", "%70ush/"}) {
+            assertEquals(path, 403, push(publicUrl + path + added.getPushId()));
+        }
+        assertEquals(403, clearAll(publicUrl));
+        assertEquals(1, app.getBean(MessageService.class).getMessageCount(added.getId()));
+
+        assertEquals(200, client.send(HttpRequest.newBuilder(URI.create(publicUrl + "subscriptions")).build(),
+                HttpResponse.BodyHandlers.discarding()).statusCode());
+        assertEquals(200, clearAll(baseUrl));
+        assertEquals(0, app.getBean(MessageService.class).getMessageCount(added.getId()));
+    }
+
+    @Test
+    public void tooLargeMessagesAreRefused() throws Exception {
+        assertTrue(app.getBean(SubscriptionService.class).add(subscription("large")));
+        Subscription added = findByName("large");
+        byte[] message = SX_MESSAGE.replace("Early message", "x".repeat(3_000_000)).getBytes(StandardCharsets.UTF_8);
+
+        assertEquals(413, push(added.getPushAddress(), HttpRequest.BodyPublishers.ofByteArray(message)));
+        //without Content-Length
+        assertEquals(413, push(added.getPushAddress(), HttpRequest.BodyPublishers.ofInputStream(() -> new ByteArrayInputStream(message))));
+        assertEquals(0, app.getBean(MessageService.class).getMessageCount(added.getId()));
     }
 
     private void assertCriteriaAdded(String action, String valueParam, String field) throws Exception {
@@ -228,9 +295,19 @@ public class WebFlowTest {
     }
 
     private static int push(String pushAddress) throws IOException, InterruptedException {
+        return push(pushAddress, HttpRequest.BodyPublishers.ofString(SX_MESSAGE));
+    }
+
+    private static int push(String pushAddress, HttpRequest.BodyPublisher body) throws IOException, InterruptedException {
         return client.send(HttpRequest.newBuilder(URI.create(pushAddress + "/sx"))
+                .version(HttpClient.Version.HTTP_1_1)
                 .header("Content-Type", "application/xml")
-                .POST(HttpRequest.BodyPublishers.ofString(SX_MESSAGE)).build(), HttpResponse.BodyHandlers.discarding()).statusCode();
+                .POST(body).build(), HttpResponse.BodyHandlers.discarding()).statusCode();
+    }
+
+    private static int clearAll(String url) throws IOException, InterruptedException {
+        return client.send(HttpRequest.newBuilder(URI.create(url + "clearAllMessages")).DELETE().build(),
+                HttpResponse.BodyHandlers.discarding()).statusCode();
     }
 
     private static void handleUkurRequest(HttpExchange exchange) throws IOException {
@@ -240,6 +317,7 @@ public class WebFlowTest {
                 exchange.sendResponseHeaders(204, -1);
                 return;
             }
+            lastSubscriptionJson = json;
             Matcher pushAddress = PUSH_ADDRESS.matcher(json);
             if (pushAddress.find()) {
                 lastPushAddress = pushAddress.group(1);

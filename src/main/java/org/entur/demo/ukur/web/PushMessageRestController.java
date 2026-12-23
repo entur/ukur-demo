@@ -43,6 +43,7 @@ public class PushMessageRestController {
         this.subscriptionService = subscriptionService;
     }
 
+    @InternalOnly
     @RequestMapping(path = "/push/{pushId}", method = RequestMethod.POST,
             consumes = "application/xml")
     public ResponseEntity siri(@PathVariable("pushId") String pushId, @RequestBody Siri siri) {
@@ -50,6 +51,7 @@ public class PushMessageRestController {
         return handlePush(pushId, siri);
     }
 
+    @InternalOnly
     @RequestMapping(path = "/push/{pushId}/et", method = RequestMethod.POST,
             consumes = "application/xml")
     public ResponseEntity estimatedVehicleJourney(@PathVariable("pushId") String pushId, @RequestBody EstimatedVehicleJourney estimatedVehicleJourney) {
@@ -57,6 +59,7 @@ public class PushMessageRestController {
         return handlePush(pushId, estimatedVehicleJourney);
     }
 
+    @InternalOnly
     @RequestMapping(path = "/push/{pushId}/sx", method = RequestMethod.POST,
             consumes = "application/xml")
     public ResponseEntity ptSituationElement(@PathVariable("pushId") String pushId, @RequestBody PtSituationElement ptSituationElement) {
@@ -65,6 +68,7 @@ public class PushMessageRestController {
     }
 
 
+    @InternalOnly
     @RequestMapping(path = "/clearAllMessages", method = RequestMethod.DELETE)
     public ResponseEntity clearMessages() {
         logger.debug("Clears all messages as requested...!");

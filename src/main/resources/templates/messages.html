@@ -52,7 +52,10 @@
         <p>Note: Only <span th:text="${MAX}"/> messages are stored, after that the oldest messages are removed as new ones arrive.</p>
     </div>
 
-    <a th:href="@{messages(delete=true, id=${subscription.id})}">Clear all</a>
+    <form th:action="@{messages}" method="post">
+        <input type="hidden" name="id" th:value="${subscription.id}"/>
+        <button type="submit" name="delete" value="true" class="btn btn-default btn-sm">Clear all</button>
+    </form>
     <table class="table table-bordered">
         <thead>
         <tr>
